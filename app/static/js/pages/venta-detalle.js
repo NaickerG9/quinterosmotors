@@ -40,6 +40,7 @@ function render() {
         <p class="mt-2 text-sm text-apple-muted dark:text-apple-muted-dark">${escapeHtml(venta.cliente?.nombre || "Cliente")} · ${formatDateTime(fecha)}</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <a href="/ventas/${venta.id}/recibo" target="_blank" rel="noopener" class="btn btn-secondary">Recibo</a>
         <a href="/vehiculos/${venta.vehiculo?.id ?? ""}" class="btn btn-secondary">Ver vehículo</a>
         ${venta.puede_completar ? `<button type="button" class="btn btn-primary" data-completar>Completar venta</button>` : ""}
         ${venta.puede_cancelar && !cancelada ? `<button type="button" class="btn btn-danger" data-cancelar>${completada ? "Anular venta" : "Cancelar apartado"}</button>` : ""}

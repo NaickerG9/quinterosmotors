@@ -1,7 +1,44 @@
-from flask import Blueprint, abort, redirect, render_template, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from .extensions import db
+from .models import Venta
+from .models.enums import ESTADOS_VENTA, FORMAS_PAGO
+
 bp = Blueprint("pages", __name__)
+
+
+def _numero_es(value, decimales=2):
+    texto = f"{value:,.{decimales}f}"
+    return texto.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+@bp.app_template_filter("ves")
+def _filtro_ves(centavos):
+    if centavos is None:
+        return "—"
+    return f"Bs. {_numero_es(centavos / 100)}"
+
+
+@bp.app_template_filter("usd")
+def _filtro_usd(centavos):
+    if centavos is None:
+        return "—"
+    return f"${centavos / 100:,.2f}"
+
+
+@bp.app_template_filter("tasa")
+def _filtro_tasa(micros):
+    if not micros:
+        return "—"
+    return f"Bs. {_numero_es(micros / 1_000_000)}"
+
+
+@bp.app_template_filter("fecha_hora")
+def _filtro_fecha_hora(valor):
+    if not valor:
+        return "—"
+    return valor.strftime("%d/%m/%Y %H:%M")
 
 
 @bp.get("/login")
@@ -74,6 +111,22 @@ def venta_detalle(venta_id):
         "ventas/detalle.html",
         active_page="ventas",
         venta_id=venta_id,
+    )
+
+
+@bp.get("/ventas/<int:venta_id>/recibo")
+@login_required
+def venta_recibo(venta_id):
+    venta = db.get_or_404(Venta, venta_id)
+    return render_template(
+        "ventas/recibo.html",
+        active_page="ventas",
+        venta=venta,
+        estado_label=ESTADOS_VENTA.get(venta.estado, venta.estado),
+        forma_pago_label=FORMAS_PAGO.get(venta.forma_pago, venta.forma_pago),
+        diferencia_ves=venta.precio_final_ves_centavos
+        - venta.precio_lista_ves_centavos,
+        nueva=request.args.get("nueva") == "1",
     )
 
 

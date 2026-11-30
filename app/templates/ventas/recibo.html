@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recibo #{{ '%06d'|format(venta.id) }} · {{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    .receipt-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 7rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      color: rgba(220, 38, 38, 0.08);
+      transform: rotate(-24deg);
+      pointer-events: none;
+      user-select: none;
+    }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      html, body { background: #fff !important; }
+      .no-print { display: none !important; }
+      .receipt-sheet {
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .receipt-watermark { color: rgba(220, 38, 38, 0.1) !important; }
+      a { color: inherit !important; text-decoration: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#ececf0] text-[#1d1d1f]">
+  <div class="mx-auto max-w-[840px] px-4 py-6 sm:px-6 sm:py-10">
+    <div class="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+      <a href="/ventas/{{ venta.id }}" class="btn btn-secondary">← Volver a la venta</a>
+      <div class="flex flex-wrap gap-2">
+        <a href="/ventas" class="btn btn-ghost">Todas las ventas</a>
+        <button type="button" onclick="window.print()" class="btn btn-primary">Imprimir / Guardar PDF</button>
+      </div>
+    </div>
+
+    {% if nueva %}
+    <div class="no-print mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+      Venta registrada correctamente. Revisa el recibo y usa <strong>Imprimir / Guardar PDF</strong> para descargarlo.
+    </div>
+    {% endif %}
+
+    {% set estado_classes = 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' if venta.estado == 'completada' else ('bg-amber-50 text-amber-700 ring-amber-600/20' if venta.estado == 'apartado' else 'bg-red-50 text-red-700 ring-red-600/20') %}
+
+    <article class="receipt-sheet relative overflow-hidden rounded-3xl bg-white p-6 shadow-xl sm:p-10">
+      {% if venta.estado == 'cancelada' %}
+      <span class="receipt-watermark">ANULADA</span>
+      {% endif %}
+
+      <header class="relative flex flex-col gap-6 border-b border-black/10 pb-6 sm:flex-row sm:items-start sm:justify-between">
+        <div class="flex items-center gap-3">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="{{ app_name }}" class="size-14 shrink-0">
+          <div>
+            <p class="text-lg font-semibold tracking-tight">{{ app_name }}</p>
+            <p class="text-xs text-black/50">Gestión de vehículos y ventas</p>
+          </div>
+        </div>
+        <div class="sm:text-right">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-black/40">
+            {{ 'Recibo de apartado' if venta.estado == 'apartado' else 'Recibo de venta' }}
+          </p>
+          <p class="mt-1 text-2xl font-semibold tracking-tight">#R-{{ '%06d'|format(venta.id) }}</p>
+          <p class="mt-1 text-xs text-black/50">{{ (venta.fecha_venta or venta.created_at)|fecha_hora }}</p>
+          <span class="mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset {{ estado_classes }}">{{ estado_label }}</span>
+        </div>
+      </header>
+
+      <div class="relative mt-6 grid gap-6 sm:grid-cols-2">
+        <section>
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/40">Cliente</h2>
+          <p class="mt-2 font-medium">{{ venta.cliente.nombre }}</p>
+          <dl class="mt-2 space-y-1 text-sm text-black/70">
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Documento</dt><dd>{{ venta.cliente.documento or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Teléfono</dt><dd>{{ venta.cliente.telefono or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Correo</dt><dd class="break-all">{{ venta.cliente.email or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Dirección</dt><dd>{{ venta.cliente.direccion or '—' }}</dd></div>
+          </dl>
+        </section>
+
+        <section>
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/40">Vehículo</h2>
+          <p class="mt-2 font-medium">{{ venta.vehiculo.titulo }}</p>
+          <dl class="mt-2 space-y-1 text-sm text-black/70">
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Año</dt><dd>{{ venta.vehiculo.anio }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Color</dt><dd>{{ venta.vehiculo.color or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Placa</dt><dd>{{ venta.vehiculo.placa or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">VIN</dt><dd class="break-all">{{ venta.vehiculo.vin or '—' }}</dd></div>
+            <div class="flex gap-2"><dt class="w-24 shrink-0 text-black/40">Kilometraje</dt><dd>{{ venta.vehiculo.kilometraje }} km</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <div class="relative mt-6 overflow-hidden rounded-2xl border border-black/10">
+        <table class="w-full text-sm">
+          <thead class="bg-black/[0.03]">
+            <tr>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-black/40">Concepto</th>
+              <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.16em] text-black/40">Monto</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/5">
+            <tr>
+              <td class="px-4 py-3 text-black/60">Precio de lista</td>
+              <td class="px-4 py-3 text-right">{{ venta.precio_lista_ves_centavos|ves }}</td>
+            </tr>
+            {% if diferencia_ves %}
+            <tr>
+              <td class="px-4 py-3 text-black/60">{{ 'Descuento' if diferencia_ves < 0 else 'Ajuste' }}</td>
+              <td class="px-4 py-3 text-right">
+                {% if diferencia_ves < 0 %}-{{ (-diferencia_ves)|ves }}{% else %}{{ diferencia_ves|ves }}{% endif %}
+              </td>
+            </tr>
+            {% endif %}
+            <tr class="bg-black/[0.02] font-semibold">
+              <td class="px-4 py-3">{{ 'Total apartado' if venta.estado == 'apartado' else 'Total' }} en VES</td>
+              <td class="px-4 py-3 text-right">{{ venta.precio_final_ves_centavos|ves }}</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 text-black/60">Referencia en USD</td>
+              <td class="px-4 py-3 text-right">{{ venta.precio_usd_centavos|usd }}</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 text-black/60">Tasa aplicada</td>
+              <td class="px-4 py-3 text-right">{{ venta.tasa_ves_por_usd_micros|tasa }} por 1 USD</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 text-black/60">Forma de pago</td>
+              <td class="px-4 py-3 text-right">{{ forma_pago_label }}</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 text-black/60">Vendedor</td>
+              <td class="px-4 py-3 text-right">{{ venta.vendedor.nombre }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {% if venta.notas %}
+      <section class="relative mt-6 rounded-2xl bg-black/[0.03] p-4">
+        <h2 class="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/40">Notas</h2>
+        <p class="mt-1 whitespace-pre-line text-sm text-black/70">{{ venta.notas }}</p>
+      </section>
+      {% endif %}
+
+      {% if venta.estado == 'apartado' %}
+      <p class="relative mt-4 text-xs text-black/50">Este recibo corresponde a un apartado. El vehículo se marca como vendido cuando se completa la venta.</p>
+      {% elif venta.estado == 'cancelada' %}
+      <p class="relative mt-4 text-xs text-black/50">Esta venta fue cancelada. El recibo se conserva solo como referencia histórica.</p>
+      {% endif %}
+
+      <footer class="relative mt-8 border-t border-black/10 pt-6">
+        <div class="grid gap-8 sm:grid-cols-2">
+          <div class="pt-10">
+            <div class="border-t border-black/20"></div>
+            <p class="mt-2 text-xs text-black/40">Firma del cliente</p>
+          </div>
+          <div class="pt-10">
+            <div class="border-t border-black/20"></div>
+            <p class="mt-2 text-xs text-black/40">Firma del vendedor</p>
+          </div>
+        </div>
+        <p class="mt-6 text-center text-xs text-black/40">Gracias por su compra · Documento generado por {{ app_name }}</p>
+      </footer>
+    </article>
+  </div>
+</body>
+</html>

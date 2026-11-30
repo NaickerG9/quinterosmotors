@@ -50,6 +50,7 @@ function renderHeader() {
         <p class="mt-2 text-sm text-apple-muted dark:text-apple-muted-dark">${vehiculo.anio} · ${formatNumber(vehiculo.kilometraje)} km · ${escapeHtml(vehiculo.color || "Sin color")} · ${escapeHtml(vehiculo.placa || "Sin placa")}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        ${vehiculo.estado === "disponible" && !vehiculo.archivado ? `<a href="/ventas/nueva?vehiculo_id=${vehiculo.id}" class="btn btn-primary">Vender vehículo</a>` : ""}
         <button type="button" class="btn btn-secondary" data-edit>Editar</button>
         ${isAdmin() && !vehiculo.archivado ? `<button type="button" class="btn btn-danger" data-archive>Archivar</button>` : ""}
         <button type="button" class="btn btn-danger" data-delete>Eliminar</button>

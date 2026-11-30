@@ -2,6 +2,8 @@
 .env
 .venv/
 Proyecto/
+Proyecto-linux/
+Proyecto-win/
 __pycache__/
 *.pyc
 *.pyo

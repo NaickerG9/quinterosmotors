@@ -76,7 +76,10 @@ function renderRows(items) {
                 </td>
                 <td>${badgeForEstado(venta.estado, "venta")}</td>
                 <td class="text-right">
-                  <a href="/ventas/${venta.id}" class="btn btn-secondary btn-sm">Ver</a>
+                  <div class="flex justify-end gap-2">
+                    <a href="/ventas/${venta.id}/recibo" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Recibo</a>
+                    <a href="/ventas/${venta.id}" class="btn btn-primary btn-sm">Ver</a>
+                  </div>
                 </td>
               </tr>
             `,
@@ -91,8 +94,8 @@ function renderRows(items) {
       ${items
         .map(
           (venta) => `
-        <a href="/ventas/${venta.id}" class="card block p-4">
-          <div class="flex items-start gap-3">
+        <div class="card p-4">
+          <a href="/ventas/${venta.id}" class="flex items-start gap-3">
             ${vehicleThumb(venta.vehiculo, "size-16")}
             <div class="min-w-0 flex-1">
               <div class="flex items-start justify-between gap-2">
@@ -103,8 +106,12 @@ function renderRows(items) {
               <p class="mt-2 text-sm font-semibold">${formatVes(venta.precio_final_ves_centavos)}</p>
               <p class="text-xs text-apple-muted dark:text-apple-muted-dark">≈ ${formatUsd(venta.precio_usd_centavos)}</p>
             </div>
+          </a>
+          <div class="mt-3 flex justify-end gap-2">
+            <a href="/ventas/${venta.id}/recibo" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Recibo</a>
+            <a href="/ventas/${venta.id}" class="btn btn-primary btn-sm">Ver</a>
           </div>
-        </a>
+        </div>
       `,
         )
         .join("")}

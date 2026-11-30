@@ -273,6 +273,56 @@ def test_client_crud_and_duplicate_document(admin_client, cliente):
     assert update.get_json()["data"]["telefono"] == "+58 414-000-0000"
 
 
+def test_client_search_matches_all_terms_and_address(admin_client, cliente):
+    creado = admin_client.post(
+        "/api/v1/clientes",
+        json={
+            "nombre": "Carlos Andrés Rondón",
+            "documento": "V-99887766",
+            "telefono": "+58 424-111-2233",
+            "email": "carlos.rondon@example.com",
+            "direccion": "Av. Bolívar, Quinta Los Samanes, Barquisimeto",
+        },
+    )
+    assert creado.status_code == 201, creado.get_json()
+    cliente_id = creado.get_json()["data"]["id"]
+
+    # Las palabras se pueden escribir en cualquier orden.
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "rondon carlos"}
+    ).get_json()["data"]
+    assert [item["id"] for item in data] == [cliente_id]
+
+    # La dirección también forma parte de la búsqueda.
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "samanes"}
+    ).get_json()["data"]
+    assert cliente_id in [item["id"] for item in data]
+
+    # Sin acentos ni mayúsculas: "perez" encuentra a "María Pérez".
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "perez"}
+    ).get_json()["data"]
+    assert [item["id"] for item in data] == [cliente["id"]]
+
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "MARIA PEREZ"}
+    ).get_json()["data"]
+    assert [item["id"] for item in data] == [cliente["id"]]
+
+    # También en la dirección ("Bolívar" -> "bolivar").
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "bolivar"}
+    ).get_json()["data"]
+    assert cliente_id in [item["id"] for item in data]
+
+    # Si un término no coincide, el cliente no aparece.
+    data = admin_client.get(
+        "/api/v1/clientes", query_string={"q": "carlos inexistente"}
+    ).get_json()["data"]
+    assert cliente_id not in [item["id"] for item in data]
+
+
 def test_client_with_sales_cannot_be_deleted(
     admin_client, cliente, vehiculo
 ):
@@ -316,6 +366,50 @@ def test_sale_snapshots_rate_and_prices(admin_client, vehiculo, cliente, tasa):
     )
     assert segunda.status_code == 409
     assert segunda.get_json()["error"]["code"] == "VEHICULO_NO_DISPONIBLE"
+
+
+def test_receipt_page_renders_sale(admin_client, vehiculo, cliente):
+    creada = admin_client.post(
+        "/api/v1/ventas",
+        json={
+            "vehiculo_id": vehiculo["id"],
+            "cliente_id": cliente["id"],
+            "estado": "completada",
+            "forma_pago": "contado",
+            "precio_final_ves_centavos": 3_500_000_00,
+        },
+    )
+    assert creada.status_code == 201, creada.get_json()
+    venta = creada.get_json()["data"]
+
+    response = admin_client.get(f"/ventas/{venta['id']}/recibo")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "María Pérez" in html
+    assert "Toyota Corolla XEI" in html
+    assert f"#R-{venta['id']:06d}" in html
+    assert "Bs. 3.500.000,00" in html
+    assert "$95,890.41" in html
+    assert "Contado" in html
+    assert "Imprimir / Guardar PDF" in html
+
+    # Tras registrar una venta se muestra el aviso de confirmación.
+    nueva = admin_client.get(f"/ventas/{venta['id']}/recibo?nueva=1")
+    assert nueva.status_code == 200
+    assert "Venta registrada correctamente" in nueva.get_data(as_text=True)
+
+    # Un recibo inexistente responde 404.
+    assert admin_client.get("/ventas/999999/recibo").status_code == 404
+
+
+def test_receipt_page_requires_session(client, admin_client, vehiculo, cliente):
+    creada = admin_client.post(
+        "/api/v1/ventas",
+        json={"vehiculo_id": vehiculo["id"], "cliente_id": cliente["id"]},
+    )
+    assert creada.status_code == 201, creada.get_json()
+    venta_id = creada.get_json()["data"]["id"]
+    assert client.get(f"/ventas/{venta_id}/recibo").status_code == 302
 
 
 def test_sale_accepts_custom_date(admin_client, vehiculo, cliente):

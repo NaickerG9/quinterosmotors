@@ -19,12 +19,32 @@ async function init() {
       tasa: catalog.tasa,
     });
     const form = document.getElementById("venta-form");
+
+    // Permite llegar desde el inventario con el vehículo ya elegido.
+    const params = new URLSearchParams(window.location.search);
+    const vehiculoId = params.get("vehiculo_id");
+    if (vehiculoId) {
+      const select = form.querySelector("#vehiculo_id");
+      if (select && [...select.options].some((option) => option.value === vehiculoId)) {
+        select.value = vehiculoId;
+      } else {
+        toast("El vehículo seleccionado ya no está disponible.", "error");
+      }
+    }
+    const clienteId = params.get("cliente_id");
+    if (clienteId) {
+      const select = form.querySelector("#cliente_id");
+      if (select && [...select.options].some((option) => option.value === clienteId)) {
+        select.value = clienteId;
+      }
+    }
+
     bindVentaForm(form, {
       tasa: catalog.tasa,
       onSubmit: async (payload) => {
         const response = await post("/api/v1/ventas", payload);
-        toast("Venta registrada correctamente.");
-        window.location.href = `/ventas/${response.data.id}`;
+        // Al registrar la venta se muestra el recibo listo para imprimir o guardar en PDF.
+        window.location.href = `/ventas/${response.data.id}/recibo?nueva=1`;
       },
     });
   } catch (error) {

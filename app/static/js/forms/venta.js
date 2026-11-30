@@ -1,8 +1,19 @@
-import { escapeHtml, formatUsd, parseMoneyInput } from "../ui.js";
+import { escapeHtml, formatUsd, formatVes, parseMoneyInput } from "../ui.js";
 
 function localDateTimeValue(date = new Date()) {
   const offsetMs = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+function normalizar(texto) {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function busquedaDe(...partes) {
+  return normalizar(partes.filter(Boolean).join(" "));
 }
 
 export function buildVentaFormHtml({ vehiculos = [], clientes = [], catalog = {}, tasa = null }) {
@@ -27,19 +38,54 @@ export function buildVentaFormHtml({ vehiculos = [], clientes = [], catalog = {}
         <h2 class="text-base font-semibold tracking-tight">Vehículo y cliente</h2>
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="label" for="vehiculo_id">Vehículo *</label>
-            <select id="vehiculo_id" name="vehiculo_id" class="input" required>
-              <option value="">Selecciona un vehículo…</option>
-              ${vehiculos
-                .map(
-                  (vehiculo) => `
-                <option value="${vehiculo.id}" data-precio="${vehiculo.precio_ves_centavos}">
-                  ${escapeHtml(vehiculo.titulo)} · ${vehiculo.anio} · ${escapeHtml(vehiculo.placa || "sin placa")}
-                </option>
-              `,
-                )
-                .join("")}
-            </select>
+            <label class="label" for="vehiculo_buscar">Vehículo *</label>
+            <div class="relative">
+              <input
+                id="vehiculo_buscar"
+                type="search"
+                class="input"
+                placeholder="Escribe marca, modelo, placa o VIN…"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="vehiculo_lista"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+              >
+              <select id="vehiculo_id" name="vehiculo_id" class="hidden">
+                <option value="">Selecciona un vehículo…</option>
+                ${vehiculos
+                  .map(
+                    (vehiculo) => `
+                  <option
+                    value="${vehiculo.id}"
+                    data-precio="${vehiculo.precio_ves_centavos}"
+                    data-meta="${escapeHtml(
+                      `${vehiculo.anio} · ${vehiculo.placa || "sin placa"}`,
+                    )}"
+                    data-extra="${escapeHtml(formatVes(vehiculo.precio_ves_centavos))}"
+                    data-busqueda="${escapeHtml(
+                      busquedaDe(
+                        vehiculo.titulo,
+                        vehiculo.anio,
+                        vehiculo.placa,
+                        vehiculo.vin,
+                        vehiculo.color,
+                      ),
+                    )}"
+                  >${escapeHtml(vehiculo.titulo)} · ${vehiculo.anio} · ${escapeHtml(vehiculo.placa || "sin placa")}</option>
+                `,
+                  )
+                  .join("")}
+              </select>
+              <div
+                id="vehiculo_lista"
+                role="listbox"
+                aria-label="Vehículos disponibles"
+                class="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-2xl border border-apple-line bg-white p-1 shadow-xl dark:border-apple-line-dark dark:bg-apple-surface-dark"
+                hidden
+              ></div>
+            </div>
             ${
               vehiculos.length
                 ? `<p class="hint">${vehiculos.length} ${vehiculos.length === 1 ? "vehículo disponible" : "vehículos disponibles"}.</p>`
@@ -47,19 +93,54 @@ export function buildVentaFormHtml({ vehiculos = [], clientes = [], catalog = {}
             }
           </div>
           <div>
-            <label class="label" for="cliente_id">Cliente *</label>
-            <select id="cliente_id" name="cliente_id" class="input" required>
-              <option value="">Selecciona un cliente…</option>
-              ${clientes
-                .map(
-                  (cliente) => `
-                <option value="${cliente.id}">
-                  ${escapeHtml(cliente.nombre)}${cliente.documento ? ` · ${escapeHtml(cliente.documento)}` : ""}
-                </option>
-              `,
-                )
-                .join("")}
-            </select>
+            <label class="label" for="cliente_buscar">Cliente *</label>
+            <div class="relative">
+              <input
+                id="cliente_buscar"
+                type="search"
+                class="input"
+                placeholder="Escribe nombre, documento, teléfono, correo o dirección…"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="cliente_lista"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+              >
+              <select id="cliente_id" name="cliente_id" class="hidden">
+                <option value="">Selecciona un cliente…</option>
+                ${clientes
+                  .map(
+                    (cliente) => `
+                  <option
+                    value="${cliente.id}"
+                    data-meta="${escapeHtml(
+                      [cliente.documento, cliente.telefono].filter(Boolean).join(" · ") ||
+                        "Sin documento",
+                    )}"
+                    data-extra="${escapeHtml(cliente.email || "")}"
+                    data-busqueda="${escapeHtml(
+                      busquedaDe(
+                        cliente.nombre,
+                        cliente.documento,
+                        cliente.telefono,
+                        cliente.email,
+                        cliente.direccion,
+                      ),
+                    )}"
+                  >${escapeHtml(cliente.nombre)}${cliente.documento ? ` · ${escapeHtml(cliente.documento)}` : ""}</option>
+                `,
+                  )
+                  .join("")}
+              </select>
+              <div
+                id="cliente_lista"
+                role="listbox"
+                aria-label="Clientes"
+                class="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-2xl border border-apple-line bg-white p-1 shadow-xl dark:border-apple-line-dark dark:bg-apple-surface-dark"
+                hidden
+              ></div>
+            </div>
             ${
               clientes.length
                 ? `<p class="hint"><a href="/clientes" class="text-apple-blue dark:text-apple-blue-dark">Gestionar clientes</a></p>`
@@ -130,6 +211,167 @@ export function buildVentaFormHtml({ vehiculos = [], clientes = [], catalog = {}
   `;
 }
 
+const MAX_RESULTADOS = 50;
+
+export function bindCombo(select, input, lista) {
+  if (!select || !input || !lista) return;
+
+  const items = [...select.options]
+    .filter((option) => option.value !== "")
+    .map((option) => ({
+      value: option.value,
+      label: option.textContent.trim(),
+      meta: option.dataset.meta || "",
+      extra: option.dataset.extra || "",
+      texto: normalizar(option.dataset.busqueda || option.textContent),
+    }));
+
+  let visibles = items;
+  let total = items.length;
+  let activo = -1;
+  let abierto = false;
+
+  const seleccionado = () => items.find((item) => item.value === select.value) || null;
+
+  const pintar = () => {
+    lista.hidden = !abierto;
+    input.setAttribute("aria-expanded", abierto ? "true" : "false");
+    if (!abierto) return;
+
+    if (!visibles.length) {
+      lista.innerHTML = `<p class="px-3 py-2 text-sm text-apple-muted dark:text-apple-muted-dark">Sin resultados. Prueba con otra palabra.</p>`;
+      return;
+    }
+
+    const filas = visibles
+      .map((item, indice) => {
+        const elegido = item.value === select.value;
+        const extra = elegido ? `✓${item.extra ? ` ${item.extra}` : ""}` : item.extra;
+        return `
+          <button
+            type="button"
+            role="option"
+            data-indice="${indice}"
+            aria-selected="${elegido}"
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${indice === activo ? "bg-black/[0.06] dark:bg-white/10" : "hover:bg-black/[0.04] dark:hover:bg-white/5"}"
+          >
+            <span class="min-w-0">
+              <span class="block truncate font-medium">${escapeHtml(item.label)}</span>
+              ${item.meta ? `<span class="block truncate text-xs text-apple-muted dark:text-apple-muted-dark">${escapeHtml(item.meta)}</span>` : ""}
+            </span>
+            ${extra ? `<span class="block max-w-[45%] shrink-0 truncate text-right text-xs text-apple-muted dark:text-apple-muted-dark">${escapeHtml(extra)}</span>` : ""}
+          </button>
+        `;
+      })
+      .join("");
+
+    const resto =
+      total > visibles.length
+        ? `<p class="px-3 py-2 text-xs text-apple-muted dark:text-apple-muted-dark">${total - visibles.length} más. Escribe para afinar la búsqueda.</p>`
+        : "";
+
+    lista.innerHTML = filas + resto;
+  };
+
+  const filtrar = () => {
+    const terminos = normalizar(input.value).trim().split(/\s+/).filter(Boolean);
+    const encontrados = items.filter((item) =>
+      terminos.every((termino) => item.texto.includes(termino)),
+    );
+    total = encontrados.length;
+    visibles = encontrados.slice(0, MAX_RESULTADOS);
+    activo = visibles.length ? 0 : -1;
+  };
+
+  const abrir = () => {
+    abierto = true;
+    pintar();
+  };
+
+  const cerrar = () => {
+    abierto = false;
+    activo = -1;
+    pintar();
+  };
+
+  const elegir = (item) => {
+    if (!item) return;
+    select.value = item.value;
+    input.value = item.label;
+    cerrar();
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  input.addEventListener("focus", () => {
+    const actual = seleccionado();
+    if (actual && input.value.trim() === actual.label) {
+      // Al reabrir con una selección, muestra todo para poder cambiarla.
+      visibles = items.slice(0, MAX_RESULTADOS);
+      total = items.length;
+      activo = -1;
+      input.select();
+    } else {
+      filtrar();
+    }
+    abrir();
+  });
+
+  input.addEventListener("input", () => {
+    const actual = seleccionado();
+    if (select.value && (!actual || actual.label !== input.value.trim())) {
+      // Al editar el texto, la selección anterior deja de ser válida.
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    filtrar();
+    abrir();
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!abierto) abrir();
+      if (!visibles.length) return;
+      const paso = event.key === "ArrowDown" ? 1 : -1;
+      activo = (activo + paso + visibles.length) % visibles.length;
+      pintar();
+    } else if (event.key === "Enter") {
+      // Enter no debe enviar la venta: elige la opción resaltada.
+      event.preventDefault();
+      if (abierto && activo >= 0 && visibles[activo]) elegir(visibles[activo]);
+    } else if (event.key === "Escape") {
+      cerrar();
+    }
+  });
+
+  // Evita que el buscador pierda el foco al pulsar una opción.
+  lista.addEventListener("pointerdown", (event) => event.preventDefault());
+  lista.addEventListener("click", (event) => {
+    const boton = event.target.closest?.("[data-indice]");
+    if (boton) elegir(visibles[Number(boton.dataset.indice)]);
+  });
+  lista.addEventListener("mousemove", (event) => {
+    const boton = event.target.closest?.("[data-indice]");
+    if (!boton) return;
+    const indice = Number(boton.dataset.indice);
+    if (indice !== activo) {
+      activo = indice;
+      pintar();
+    }
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!abierto) return;
+    if (input.contains(event.target) || lista.contains(event.target)) return;
+    cerrar();
+  });
+
+  // Si llegó con un vehículo/cliente preseleccionado, muestra su nombre.
+  const inicial = seleccionado();
+  if (inicial) input.value = inicial.label;
+  pintar();
+}
+
 export function bindVentaForm(form, { tasa, onSubmit }) {
   const rate = tasa?.configurada ? Number(tasa.ves_por_usd) : null;
   const vehiculoSelect = form.querySelector("#vehiculo_id");
@@ -169,6 +411,18 @@ export function bindVentaForm(form, { tasa, onSubmit }) {
     updatePreview();
   });
   precioInput?.addEventListener("input", updatePreview);
+
+  bindCombo(
+    vehiculoSelect,
+    form.querySelector("#vehiculo_buscar"),
+    form.querySelector("#vehiculo_lista"),
+  );
+  bindCombo(
+    form.querySelector("#cliente_id"),
+    form.querySelector("#cliente_buscar"),
+    form.querySelector("#cliente_lista"),
+  );
+
   syncVehiculo();
 
   form.addEventListener("submit", async (event) => {

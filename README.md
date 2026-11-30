@@ -4,36 +4,50 @@ Aplicación web para gestionar inventario de vehículos, clientes, ventas/aparta
 
 ## Requisitos
 
-- Python 3.11 o superior (recomendado 3.14; el entorno del proyecto vive en `Proyecto/`).
+- Python 3.11 o superior (recomendado 3.14; el entorno vive en `Proyecto/`, o en `Proyecto-linux/`/`Proyecto-win/` si compartes el disco entre sistemas).
 - Node.js y npm (solo para compilar Tailwind).
 
 ## Puesta en marcha
 
 ### Instalador (recomendado)
 
-No hace falta escribir comandos. El instalador crea/repara `Proyecto/`, instala las dependencias Python y npm, compila el CSS, inicializa la base de datos con datos demo y abre la interfaz:
+No hace falta escribir comandos. El instalador crea/repara el venv que corresponda, instala las dependencias Python y npm, compila el CSS, inicializa la base de datos con datos demo y abre la interfaz:
 
 - **Linux:** `chmod +x instalador-de-dependencias.sh && ./instalador-de-dependencias.sh`
 - **Windows:** doble clic en `instalador-de-dependencias.bat`
 
-Al terminar abre <http://127.0.0.1:5000/login>. El instalador genera un `SECRET_KEY` aleatorio y siembra datos de prueba; las credenciales demo solo se imprimen en la terminal si el comando `seed-demo` crea esas cuentas. No se muestran en la interfaz. El instalador es idempotente: si vuelves a ejecutarlo conserva el `.env` existente y no duplica los datos demo.
+Ambos scripts hacen lo mismo: preparan el entorno, instalan dependencias, compilan el CSS, inicializan la BD demo y lanzan la app. En Windows, si `Proyecto/` ya contiene un venv creado en Linux, el instalador usa `Proyecto-win/` para no dañar el entorno de Linux. Al terminar abre <http://127.0.0.1:5000/login>. El instalador genera un `SECRET_KEY` aleatorio y siembra datos de prueba; las credenciales demo solo se imprimen en la terminal si el comando `seed-demo` crea esas cuentas. No se muestran en la interfaz. El instalador es idempotente: si vuelves a ejecutarlo conserva el `.env` existente y no duplica los datos demo.
 
 ### SSD externo y varias máquinas
 
-El entorno `Proyecto/` es portable: no guarda rutas absolutas ni nombres de usuario, así que puedes abrir el mismo SSD en Ubuntu y en CachyOS desde rutas distintas sin recrearlo ni reinstalar paquetes.
+El entorno del proyecto es portable: no guarda rutas absolutas ni nombres de usuario, así que puedes abrir el mismo SSD en Ubuntu y en CachyOS desde rutas distintas sin recrearlo ni reinstalar paquetes.
 
-- Los scripts de `Proyecto/bin/` usan un lanzador relativo que resuelve su propia ubicación, y `activate` calcula `VIRTUAL_ENV` al hacer `source`.
+Un venv no se puede compartir entre Windows y Linux, así que el instalador elige uno u otro automáticamente:
+
+| Sistema | Venv que usa |
+| --- | --- |
+| Linux con `Proyecto/` de Linux | `Proyecto/` |
+| Linux con `Proyecto/` de Windows | `Proyecto-linux/` |
+| Windows con `Proyecto/` de Windows | `Proyecto/` |
+| Windows con `Proyecto/` de Linux | `Proyecto-win/` |
+
+Así puedes usar el mismo disco en ambos sistemas sin que un instalador destruya el entorno del otro. También puedes forzar el directorio con `VENV_DIR=mi-venv` (Linux) o `set VENV_DIR=mi-venv` (Windows).
+
+- Los scripts de `Proyecto/bin/` (o `Proyecto-linux/bin/`) usan un lanzador relativo que resuelve su propia ubicación, y `activate` calcula `VIRTUAL_ENV` al hacer `source`.
 - Lo único que depende de la máquina es el intérprete base de Python. `pyvenv.cfg` y `bin/python3` apuntan al Python del sistema (por defecto `/usr/bin/python3.14`), nunca a un directorio de usuario.
 - Si una máquina no tiene Python 3.14 donde el venv lo espera, ejecuta una vez:
 
 ```bash
-bash scripts/venv-fix.sh          # repara y verifica (no borra paquetes)
-bash scripts/venv-fix.sh --check  # solo comprueba
+bash scripts/venv-fix.sh                      # repara y verifica Proyecto/
+VENV_DIR=Proyecto-linux bash scripts/venv-fix.sh   # o el venv de Linux
+bash scripts/venv-fix.sh --check              # solo comprueba
 ```
 
-El instalador llama a este script automáticamente, y también queda accesible como `Proyecto/bin/venv-fix`.
+El instalador llama a este script automáticamente.
 
 ### Pasos manuales
+
+En Linux, si `Proyecto/` es un venv de Windows, usa `Proyecto-linux/` en lugar de `Proyecto/` en los comandos siguientes.
 
 ```bash
 # 1) Dependencias Python (dentro del venv del proyecto)

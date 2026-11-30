@@ -14,7 +14,8 @@
 # no tiene Python 3.14 en la misma ubicación.
 #
 # Uso:
-#   bash scripts/venv-fix.sh            # repara y verifica
+#   bash scripts/venv-fix.sh            # repara y verifica Proyecto/
+#   VENV_DIR=Proyecto-linux bash scripts/venv-fix.sh   # otro venv del proyecto
 #   bash scripts/venv-fix.sh --quiet    # solo errores (lo usa el instalador)
 #   bash scripts/venv-fix.sh --check    # solo comprueba, no modifica nada
 set -euo pipefail
@@ -35,7 +36,11 @@ warn() { printf 'venv-fix: %s\n' "$*" >&2; }
 die()  { warn "$*"; exit 1; }
 
 root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)"
-venv="$root/Proyecto"
+venv="${VENV_DIR:-$root/Proyecto}"
+case "$venv" in
+  /*) ;;
+  *) venv="$root/$venv" ;;
+esac
 bin="$venv/bin"
 
 [ -d "$bin" ] || die "no existe $bin; crea el entorno primero con 'python3 -m venv Proyecto'"
@@ -187,7 +192,8 @@ run() {
 }
 
 say "Verificando:"
-run "python ($version)" "$bin/python" -c 'import sys; assert sys.prefix.endswith("Proyecto")'
+venv_name="$(basename -- "$venv")"
+run "python ($version)" "$bin/python" -c 'import os, sys; assert os.path.basename(sys.prefix) == sys.argv[1]' "$venv_name"
 run "pip" "$bin/pip" --version
 # flask/pytest solo existen después de instalar requirements.
 if [ -x "$bin/flask" ]; then run "flask" "$bin/flask" --version; fi

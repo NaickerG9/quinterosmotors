@@ -1,11 +1,12 @@
 from flask import Blueprint, request
 from flask_login import current_user, login_required
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from ..extensions import db
 from ..models import Cliente
 from ..utils.errors import ConflictError, NotFoundError
 from ..utils.responses import created, ok, pagination_meta, parse_pagination
+from ..utils.text import normalizar_busqueda
 from ..utils.validators import (
     json_body,
     optional_str,
@@ -67,17 +68,22 @@ def listar():
     if not incluir_inactivos:
         query = query.filter(Cliente.activo.is_(True))
 
-    q = (request.args.get("q") or "").strip()
+    q = " ".join((request.args.get("q") or "").split())
     if q:
-        like = f"%{q}%"
-        query = query.filter(
-            or_(
-                Cliente.nombre.ilike(like),
-                Cliente.documento.ilike(like),
-                Cliente.telefono.ilike(like),
-                Cliente.email.ilike(like),
+        # Cada palabra debe aparecer en alguno de los campos. Así "perez maria"
+        # encuentra a "María Pérez" aunque el orden sea distinto, y unaccent()
+        # hace que "perez" también encuentre "Pérez".
+        for term in q.split(" "):
+            like = f"%{normalizar_busqueda(term)}%"
+            query = query.filter(
+                or_(
+                    func.unaccent(Cliente.nombre).like(like),
+                    func.unaccent(Cliente.documento).like(like),
+                    func.unaccent(Cliente.telefono).like(like),
+                    func.unaccent(Cliente.email).like(like),
+                    func.unaccent(Cliente.direccion).like(like),
+                )
             )
-        )
 
     query = query.order_by(Cliente.nombre.asc())
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)

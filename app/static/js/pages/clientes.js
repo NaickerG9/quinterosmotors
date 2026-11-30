@@ -16,7 +16,10 @@ import {
 const form = document.getElementById("filtros-clientes");
 const resultado = document.getElementById("clientes-resultado");
 const paginacion = document.getElementById("clientes-paginacion");
+const resumen = document.getElementById("clientes-resumen");
 let query = "";
+let debounceTimer = null;
+let requestSeq = 0;
 
 function openClientForm(cliente = null) {
   const sheet = openSheet({
@@ -136,27 +139,52 @@ function bindRows() {
 async function load(page = 1) {
   const params = new URLSearchParams({ page: String(page), per_page: "15" });
   if (query) params.set("q", query);
+  const requestId = ++requestSeq;
   try {
     const response = await get(`/api/v1/clientes?${params.toString()}`);
+    if (requestId !== requestSeq) return;
     resultado.innerHTML = renderRows(response.data);
     bindRows();
     renderPagination(paginacion, response.meta, (next) => load(next));
+    if (resumen) {
+      const total = response.meta?.total ?? response.data.length;
+      resumen.textContent = total === 0
+        ? "Sin resultados."
+        : `${total} ${total === 1 ? "cliente" : "clientes"}${query ? ` para “${query}”` : ""}.`;
+    }
   } catch (error) {
+    if (requestId !== requestSeq) return;
     resultado.innerHTML = `<div class="card p-6 text-sm text-red-600 dark:text-red-400">${escapeHtml(error.message)}</div>`;
+    paginacion.innerHTML = "";
+    if (resumen) resumen.textContent = "";
   }
 }
 
 document.getElementById("nuevo-cliente")?.addEventListener("click", () => openClientForm());
+
+function updateQueryFromForm() {
+  query = String(new FormData(form).get("q") || "").trim();
+}
+
 form?.addEventListener("submit", (event) => {
   event.preventDefault();
-  query = String(new FormData(form).get("q") || "").trim();
+  window.clearTimeout(debounceTimer);
+  updateQueryFromForm();
   load(1);
 });
 form?.addEventListener("reset", () => {
+  window.clearTimeout(debounceTimer);
   window.setTimeout(() => {
     query = "";
     load(1);
   }, 0);
+});
+form?.querySelector('input[name="q"]')?.addEventListener("input", () => {
+  window.clearTimeout(debounceTimer);
+  debounceTimer = window.setTimeout(() => {
+    updateQueryFromForm();
+    load(1);
+  }, 300);
 });
 
 load();

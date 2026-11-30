@@ -1,0 +1,5 @@
+mejorar el buscador en clientes
+
+en vehiculos me deberia llevar a ventas, 
+
+cuando me de una venta me deveria dar un recibo a poder imprimirlop o descargarlo como pdf, 
